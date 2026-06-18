@@ -1,0 +1,1441 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HTTP 隐蔽隧道检测系统</title>
+    <!-- 引入 FontAwesome 图标库以还原图片效果 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        /* ================= 贴入你提供的 common.css ================= */
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Segoe UI', -apple-system, sans-serif; background: #f8fafc; color: #334155; min-height: 100vh; font-size: 14px; }
+
+        .header { background: #ffffff; border-bottom: 1px solid #e2e8f0; padding: 10px 20px; display: flex; align-items: center; justify-content: center; position: relative; box-shadow: 0 1px 3px rgba(0,0,0,0.08); position: sticky; top: 0; z-index: 100; height: 72px; }
+        .header-titles { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+        .header h1 { font-size: 20px; font-weight: 700; color: #0f172a; margin: 0; white-space: nowrap; text-align: center; }
+        .header-subtitle { font-size: 14px; color: #64748b; margin: 0; white-space: nowrap; text-align: center; }
+        .header-right { position: absolute; right: 20px; display: flex; align-items: center; gap: 10px; }
+
+        .layout { display: grid; grid-template-columns: 230px 1fr; gap: 16px; padding: 16px; height: calc(100vh - 72px); overflow: hidden; }
+        .main-area { display: flex; flex-direction: column; gap: 16px; overflow-y: auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 20px; }
+
+        .panel { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
+        .nav-links { list-style: none; display: flex; flex-direction: column; gap: 2px; }
+        .nav-link { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 6px; font-size: 14px; color: #475569; text-decoration: none; transition: all 0.15s ease; font-weight: 500; cursor: pointer; }
+        .nav-link:hover { background: #f1f5f9; color: #0f172a; }
+        .nav-link.active { background: #eff6ff; color: #2563eb; font-weight: 600; border-left: 3px solid #2563eb; }
+        .nav-divider { border: none; border-top: 1px solid #e2e8f0; margin: 10px 0; }
+        .nav-group { display: block; font-size: 12px; font-weight: 700; color: #94a3b8; padding: 4px 6px 6px; }
+
+        .form-group { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px;}
+        .form-group label { font-size: 13px; font-weight: 600; color: #475569; }
+        .form-group input, .form-group select { padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 13px; color: #0f172a; background: #f8fafc; transition: all 0.2s ease; width: 100%; }
+        .form-group input:focus { outline: none; border-color: #3b82f6; background: #ffffff; box-shadow: 0 0 0 3px rgba(59,130,246,0.1); }
+
+        .btn { padding: 9px 14px; border: none; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.2s ease; display: inline-flex; align-items: center; gap: 6px; justify-content: center; }
+        .btn-primary { background: #3b82f6; color: #fff; }
+        .btn-primary:hover { background: #2563eb; }
+        .btn-success { background: #10b981; color: #fff; }
+        .btn-success:hover { background: #059669; }
+        .btn-danger { background: #ef4444; color: #fff; }
+        .btn-danger:hover { background: #dc2626; }
+        .btn-warning { background: #f59e0b; color: #fff; }
+        .btn-warning:hover { background: #d97706; }
+        
+        .card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+        .card-title { font-size: 15px; font-weight: 700; color: #334155; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+
+        .table-wrap { width: 100%; overflow-x: auto; border: 1px solid #e2e8f0; border-radius: 8px; }
+        table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        table th { background: #f8fafc; padding: 12px; text-align: left; font-weight: 600; color: #475569; border-bottom: 1px solid #e2e8f0; }
+        table td { padding: 12px; border-bottom: 1px solid #f1f5f9; color: #334155; }
+        table tbody tr:hover { background: #f8fafc; }
+
+        /* ================= 补充：为了还原图片效果添加的样式 ================= */
+        /* 顶部 4 列统计卡片 */
+        .stats-grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px; }
+        .stat-card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 20px; text-align: center; box-shadow: 0 1px 2px rgba(0,0,0,0.02); }
+        .stat-card .val { font-size: 28px; font-weight: 700; margin-bottom: 4px; }
+        .stat-card .key { font-size: 13px; color: #64748b; font-weight: 500;}
+        .val.blue { color: #3b82f6; } .val.green { color: #10b981; } .val.red { color: #ef4444; } .val.orange { color: #f59e0b; }
+
+        /* 中间系统功能大卡片 */
+        .function-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 20px; }
+        .func-card { border: 1px solid #e2e8f0; border-radius: 8px; padding: 20px; display: flex; align-items: flex-start; gap: 16px; cursor: pointer; transition: all 0.2s; background: #fafafa; }
+        .func-card:hover { border-color: #3b82f6; background: #eff6ff; transform: translateY(-2px); }
+        .func-icon { font-size: 24px; color: #3b82f6; background: #fff; width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; border-radius: 8px; border: 1px solid #e2e8f0; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        .func-info h4 { font-size: 15px; color: #0f172a; margin-bottom: 4px; }
+        .func-info p { font-size: 12px; color: #64748b; line-height: 1.4; }
+
+        /* 终端控制台 */
+        .console-box { background-color: #1e1e1e; color: #00ff00; font-family: 'Consolas', monospace; height: 350px; overflow-y: auto; padding: 15px; border-radius: 8px; white-space: pre-wrap; font-size: 13px; margin-top: 10px; }
+
+        .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; }
+        .badge-blue { background: #e0f2fe; color: #0369a1; }
+        .badge-green { background: #dcfce7; color: #15803d; }
+        .badge-red { background: #fee2e2; color: #b91c1c; }
+        .badge-orange { background: #fef3c7; color: #b45309; }
+        .badge-purple { background: #e0e7ff; color: #4338ca; }
+        .empty-state { text-align: center; padding: 40px 20px; color: #94a3b8; }
+        .empty-state i { font-size: 44px; margin-bottom: 14px; color: #cbd5e1; }
+        .empty-state p { font-size: 14px; }
+        .result-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px; }
+        .summary-item { padding: 12px; border-radius: 6px; text-align: center; }
+        .summary-item .num { font-size: 24px; font-weight: 700; }
+        .summary-item .label { font-size: 12px; color: #64748b; margin-top: 4px; }
+        .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.55); z-index: 200; justify-content: center; align-items: center; padding: 20px; }
+        .modal-overlay.show { display: flex; }
+        .modal-box { background: #fff; border-radius: 10px; padding: 24px; max-width: 1100px; width: 96%; max-height: 86vh; overflow-y: auto; box-shadow: 0 20px 50px rgba(15,23,42,0.25); }
+        .modal-box h3 { margin-bottom: 16px; color: #0f172a; }
+        .modal-close { float: right; cursor: pointer; font-size: 22px; color: #94a3b8; }
+        .modal-close:hover { color: #334155; }
+
+        /* 视图切换逻辑 */
+        .view-section { display: none; }
+        .view-section.active { display: block; animation: fadeIn 0.3s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+
+    <!-- 顶栏 -->
+    <header class="header">
+        <div class="header-titles">
+            <h1>课题二-隐蔽通信行为识别技术</h1>
+            <p class="header-subtitle">HTTP隐蔽通信检测模块</p>
+        </div>
+    </header>
+
+    <!-- 主体布局 -->
+    <div class="layout">
+        
+        <!-- 左侧导航栏 -->
+        <aside class="panel">
+            <div class="nav-group">导航</div>
+            <div class="nav-link active" onclick="switchView('overview')" id="nav-overview">
+                <i class="fa-solid fa-table-columns text-primary"></i> 系统概览
+            </div>
+            
+            <div class="nav-divider"></div>
+            <div class="nav-group">离线任务</div>
+            <div class="nav-link" onclick="switchView('datasets')" id="nav-datasets">
+                <i class="fa-solid fa-database text-warning"></i> 数据集
+            </div>
+            <div class="nav-link" onclick="switchView('models')" id="nav-models">
+                <i class="fa-solid fa-cube text-secondary"></i> 模型库
+            </div>
+            
+            <div class="nav-divider"></div>
+            <div class="nav-group">在线检测</div>
+            <div class="nav-link" onclick="switchView('httpdetect')" id="nav-httpdetect">
+                <i class="fa-solid fa-shield-halved text-success"></i> HTTP 隧道检测
+            </div>
+
+            <div class="nav-divider"></div>
+            <div class="nav-group">检测结果管理</div>
+            <div class="nav-link" onclick="switchView('alarms');loadAlarmCenter()" id="nav-alarms">
+                <i class="fa-solid fa-bell text-danger"></i> 告警中心
+            </div>
+            <div class="nav-link" onclick="switchView('logs');loadDetectionLogs()" id="nav-logs">
+                <i class="fa-solid fa-file-lines text-primary"></i> 检测日志
+            </div>
+        </aside>
+
+        <!-- 右侧主工作区 -->
+        <main class="main-area">
+            
+            <!-- ================== 视图 1：系统概览 (默认显示) ================== -->
+            <div id="view-overview" class="view-section active">
+                
+                <!-- 顶部统计 -->
+                <div class="stats-grid-4">
+                    <div class="stat-card">
+                        <div class="val blue">2</div>
+                        <div class="key">模型包总数</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="val green">1</div>
+                        <div class="key">已激活模型包</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="val red">0</div>
+                        <div class="key">告警总数</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="val orange">1</div>
+                        <div class="key">数据集总数</div>
+                    </div>
+                </div>
+
+                <!-- 系统功能快捷入口 -->
+                <div class="card">
+                    <div class="card-title"><i class="fa-solid fa-layer-group"></i> 系统功能</div>
+                    <div class="function-cards">
+                        <div class="func-card" onclick="switchView('models')">
+                            <div class="func-icon" style="color:#f59e0b;"><i class="fa-solid fa-folder-open"></i></div>
+                            <div class="func-info">
+                                <h4>离线训练</h4>
+                                <p>训练并保存 HTTP 隧道 GNN 二分类 / 多分类 .pt 模型</p>
+                            </div>
+                        </div>
+                        <div class="func-card" onclick="switchView('httpdetect')">
+                            <div class="func-icon" style="color:#3b82f6;"><i class="fa-solid fa-magnifying-glass"></i></div>
+                            <div class="func-info">
+                                <h4>HTTP 隧道离线检测</h4>
+                                <p>上传 PCAP，二分类/多分类推理与带标签评估，终端输出与 CSV</p>
+                            </div>
+                        </div>
+                        <div class="func-card" onclick="switchView('alarms')">
+                            <div class="func-icon" style="color:#ef4444;"><i class="fa-solid fa-siren-on"></i></div>
+                            <div class="func-info">
+                                <h4>告警中心</h4>
+                                <p>查看检测生成的安全告警与详细报告</p>
+                            </div>
+                        </div>
+                        <div class="func-card" onclick="switchView('logs')">
+                            <div class="func-icon" style="color:#2563eb;"><i class="fa-solid fa-file-lines"></i></div>
+                            <div class="func-info">
+                                <h4>检测日志</h4>
+                                <p>查看文本日志、正常/异常统计，并支持 CSV 下载</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 版本说明 -->
+                <div class="card">
+                    <div class="card-title"><i class="fa-solid fa-circle-info"></i> 版本说明</div>
+                    <div style="font-size: 13px; color: #475569; line-height: 1.8;">
+                        <ul>
+                            <li>1. 支持 PCAP / PCAPNG 上传，并解析 HTTP 五元组、请求头与负载片段</li>
+                            <li>2. 二分类 <code>models/binary_model.pt</code>；多分类默认 <code>models/tools_multiclass_model.pt</code>（47 类工具/家族）</li>
+                            <li>3. 前端连接后端 <code>python front/server.py</code> 后，可执行混合推理或带标签误报/漏报分析并导出 CSV</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ================== 视图 2：数据集 ================== -->
+            <div id="view-datasets" class="view-section">
+                <div class="card">
+                    <div class="card-title"><i class="fa-solid fa-database"></i> 数据集管理</div>
+                    <form id="upload-dataset-form" style="display: flex; gap: 10px; align-items: flex-end; margin-bottom: 16px;">
+                        <div class="form-group" style="flex: 1; margin: 0;">
+                            <label>上传新的流量文件（PCAP / PCAPNG / CSV）</label>
+                            <input type="file" id="dataset_files" name="dataset_files" multiple accept=".pcap,.pcapng,.csv" required>
+                        </div>
+                        <button type="button" class="btn btn-primary" onclick="uploadDatasetFiles()"><i class="fa-solid fa-upload"></i> 上传入库</button>
+                        <button type="button" class="btn" style="background:#64748b;color:#fff;" onclick="loadDatasets()"><i class="fa-solid fa-rotate"></i> 刷新列表</button>
+                    </form>
+                    <div id="dataset_tip" style="font-size:12px;color:#64748b;margin-bottom:14px;">
+                        上传后的文件会保存到 <code>front_datasets/</code>，可在下方列表中下载。
+                    </div>
+
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>文件名</th>
+                                    <th>类型</th>
+                                    <th>上传时间</th>
+                                    <th>文件大小</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="dataset_table_body">
+                                <tr><td colspan="5" class="empty-tip">正在加载数据集列表…</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-title"><i class="fa-solid fa-list-check"></i> 当前项目训练目录</div>
+                    <div style="font-size:13px;color:#475569;line-height:1.8;">
+                        <div>良性训练目录：<code>raw_pcap/benign/</code></div>
+                        <div>恶意训练目录：<code>raw_pcap/malware/&lt;家族名&gt;/</code></div>
+                        <div>测试目录：<code>raw_pcap/test_pcap/</code></div>
+                        <div style="margin-top:8px;color:#64748b;">说明：本页“上传入库”用于前端数据集文件管理；模型训练仍按上面的训练目录读取。</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ================== 视图 3：模型库 (训练/测试命令) ================== -->
+            <div id="view-models" class="view-section">
+                <div style="display: grid; grid-template-columns: 0.95fr 1.05fr; gap: 16px;">
+                    <div class="card">
+                        <div class="card-title"><i class="fa-solid fa-hammer"></i> 模型任务控制台</div>
+                        <div style="font-size:13px;color:#475569;line-height:1.7;margin-bottom:14px;">
+                            选择二分类或多分类任务，再选择生成训练命令或测试命令。训练输出 <code>models/*.pt</code>，测试输出 <code>results/*.csv</code>。
+                        </div>
+
+                        <div style="background: #f1f5f9; padding: 10px; border-radius: 6px; margin-bottom: 15px;">
+                            <div style="font-size: 12px; font-weight: 700; color: #64748b; margin-bottom: 8px;">数据目录约定</div>
+                            <div style="font-size:12px;color:#475569;line-height:1.7;">
+                                <div>训练良性：<code>raw_pcap/benign/</code></div>
+                                <div>训练恶意：<code>raw_pcap/malware/&lt;家族名&gt;/</code></div>
+                                <div>测试流量：<code>raw_pcap/test_pcap/</code></div>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label>模型任务</label>
+                            <select id="model_cmd_mode" onchange="renderModelCommand()">
+                                <option value="binary">二分类：正常 / 恶意</option>
+                                <option value="multiclass">多分类：识别具体工具/家族（47+1 类）</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label>命令类型</label>
+                            <select id="model_cmd_action" onchange="renderModelCommand()">
+                                <option value="train">训练模型（保存 .pt）</option>
+                                <option value="test">测试 / 推理（输出 CSV）</option>
+                            </select>
+                        </div>
+
+                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px;">
+                            <button type="button" class="btn btn-primary" onclick="setModelCommand('binary','train')"><i class="fa-solid fa-play"></i> 二分类训练</button>
+                            <button type="button" class="btn btn-success" onclick="setModelCommand('binary','test')"><i class="fa-solid fa-vial"></i> 二分类测试</button>
+                            <button type="button" class="btn btn-primary" onclick="setModelCommand('multiclass','train')"><i class="fa-solid fa-play"></i> 多分类训练</button>
+                            <button type="button" class="btn btn-success" onclick="setModelCommand('multiclass','test')"><i class="fa-solid fa-vial"></i> 多分类测试</button>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-title"><i class="fa-solid fa-terminal"></i> 命令输出</div>
+                        <div id="model_cmd_console" class="console-box" style="height: 390px; color: #d4d4d4; background: #1e1e1e; border: 1px solid #334155;">请选择模型任务和命令类型。</div>
+                    </div>
+                </div>
+
+                <div class="card" style="margin-top: 16px;">
+                    <div class="card-title"><i class="fa-solid fa-cubes"></i> 已保存模型库</div>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>模型名称</th>
+                                    <th>模型类型</th>
+                                    <th>保存位置</th>
+                                    <th>用途</th>
+                                    <th>状态</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td><code>binary_model.pt</code></td>
+                                    <td><span class="badge" style="background:#dbeafe; color:#1d4ed8; padding:2px 6px; border-radius:4px; font-size:12px;">GNN 二分类</span></td>
+                                    <td><code>models/binary_model.pt</code></td>
+                                    <td>判断 HTTP 流量窗口为正常或恶意</td>
+                                    <td><span style="color: #10b981;">已就绪</span></td>
+                                </tr>
+                                <tr>
+                                    <td><code>tools_multiclass_model.pt</code></td>
+                                    <td><span class="badge" style="background:#fef3c7; color:#b45309; padding:2px 6px; border-radius:4px; font-size:12px;">ML 多分类 47 类</span></td>
+                                    <td><code>models/tools_multiclass_model.pt</code></td>
+                                    <td>识别 benign 或 Htbot/Godzilla/Behinder/菜刀 等 47 种具体类别</td>
+                                    <td><span style="color: #10b981;">已就绪</span></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ================== 视图 4：HTTP 隐蔽隧道检测（连后端 front/server.py） ================== -->
+            <div id="view-httpdetect" class="view-section">
+                <div class="card" style="background: linear-gradient(145deg, #1e293b, #0f172a); border: none; color: white;">
+                    <div>
+                        <h2 style="font-size: 20px; font-weight: 700; margin-bottom: 5px; color: #38bdf8;"><i class="fa-solid fa-network-wired"></i> HTTP 隐蔽隧道线检测</h2>
+                        <p style="font-size: 13px; color: #94a3b8;">请先在本机运行 <code style="background:#334155;padding:2px 6px;border-radius:4px;">python front/server.py</code>，再用浏览器打开 <code style="background:#334155;padding:2px 6px;border-radius:4px;">http://127.0.0.1:8765</code>（勿用 file:// 打开本页）。上传 PCAP 后会在线调用后端模型检测。</p>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-title"><i class="fa-solid fa-sliders"></i> 模型与输出</div>
+                    <div style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; align-items: end;">
+                        <div class="form-group" style="margin:0;">
+                            <label>检测模型</label>
+                            <select id="http_model_mode">
+                                <option value="binary">二分类（models/binary_model.pt）</option>
+                                <option value="multiclass" selected>多分类（models/tools_multiclass_model.pt）</option>
+                            </select>
+                        </div>
+                        <div class="form-group" style="margin:0;">
+                            <label>多分类模型版本</label>
+                            <select id="http_multiclass_variant">
+                                <option value="tools" selected>47 类工具/家族（推荐）</option>
+                                <option value="legacy">旧版 GNN 16 类家族</option>
+                            </select>
+                        </div>
+                        <div class="form-group" style="margin:0;">
+                            <label>检测速度</label>
+                            <select id="http_parse_limit">
+                                <option value="20000">快速（前 2 万包）</option>
+                                <option value="50000" selected>标准（前 5 万包）</option>
+                                <option value="200000">完整（前 20 万包）</option>
+                                <option value="0">全量（最慢）</option>
+                            </select>
+                        </div>
+                        <div class="form-group" style="margin:0;">
+                            <label>CSV 导出范围</label>
+                            <select id="http_export_filter">
+                                <option value="alerts_only" selected>仅告警/误判（推荐）</option>
+                                <option value="all">全部窗口（较慢）</option>
+                            </select>
+                        </div>
+                        <div class="form-group" style="margin:0;">
+                            <label>说明</label>
+                            <div style="font-size:12px;color:#64748b;line-height:1.5;">速度越快解析包越少；“全部窗口”会生成更大的 CSV。</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px;">
+                    <div class="card">
+                        <div class="card-title"><i class="fa-solid fa-shield-heart" style="color:#10b981;"></i> 正常HTTP流量</div>
+                        <p style="font-size:12px;color:#64748b;margin-bottom:8px;">用于<strong>带标签检测</strong>（--task mismatch），将保存为 <code>benign/</code> 语义。</p>
+                        <label style="font-size:12px;color:#475569;font-weight:600;display:block;margin-bottom:4px;">选择一个 PCAP</label>
+                        <input type="file" id="http_file_benign_single" accept=".pcap,.pcapng" style="width:100%;font-size:12px;margin-bottom:8px;">
+                        <label style="font-size:12px;color:#475569;font-weight:600;display:block;margin-bottom:4px;">选择多个 PCAP</label>
+                        <input type="file" id="http_files_benign" multiple accept=".pcap,.pcapng" style="width:100%;font-size:12px;margin-bottom:8px;">
+                        <label class="btn" style="background:#10b981;color:#fff;width:100%;cursor:pointer;margin-bottom:8px;">
+                            <i class="fa-solid fa-folder-plus"></i> 添加一个文件夹
+                            <input type="file" id="http_folder_benign" webkitdirectory directory multiple accept=".pcap,.pcapng" style="display:none;">
+                        </label>
+                        <div id="http_folder_benign_tip" style="font-size:12px;color:#64748b;line-height:1.5;">可反复点击添加多个文件夹，自动只上传其中的 PCAP/PCAPNG。</div>
+                        <div id="http_benign_file_list" style="margin-top:10px;font-size:12px;color:#334155;"></div>
+                    </div>
+                    <div class="card">
+                        <div class="card-title"><i class="fa-solid fa-bug" style="color:#ef4444;"></i> 恶意HTTP流量</div>
+                        <p style="font-size:12px;color:#64748b;margin-bottom:8px;">用于<strong>带标签检测</strong>，将保存为 <code>malware/</code> 下（文件名区分样本）。</p>
+                        <label style="font-size:12px;color:#475569;font-weight:600;display:block;margin-bottom:4px;">选择一个 PCAP</label>
+                        <input type="file" id="http_file_malware_single" accept=".pcap,.pcapng" style="width:100%;font-size:12px;margin-bottom:8px;">
+                        <label style="font-size:12px;color:#475569;font-weight:600;display:block;margin-bottom:4px;">选择多个 PCAP</label>
+                        <input type="file" id="http_files_malware" multiple accept=".pcap,.pcapng" style="width:100%;font-size:12px;margin-bottom:8px;">
+                        <label class="btn" style="background:#ef4444;color:#fff;width:100%;cursor:pointer;margin-bottom:8px;">
+                            <i class="fa-solid fa-folder-plus"></i> 添加一个文件夹
+                            <input type="file" id="http_folder_malware" webkitdirectory directory multiple accept=".pcap,.pcapng" style="display:none;">
+                        </label>
+                        <div id="http_folder_malware_tip" style="font-size:12px;color:#64748b;line-height:1.5;">可反复点击添加多个文件夹，自动只上传其中的 PCAP/PCAPNG。</div>
+                        <div id="http_malware_file_list" style="margin-top:10px;font-size:12px;color:#334155;"></div>
+                    </div>
+                    <div class="card">
+                        <div class="card-title"><i class="fa-solid fa-shuffle" style="color:#f59e0b;"></i> 混合 / 未知 HTTP流量</div>
+                        <p style="font-size:12px;color:#64748b;margin-bottom:8px;">用于<strong>混合推理</strong>（--task inference），适合先不区分标签、直接看整体风险的场景；支持单个 PCAP、多个 PCAP、一个文件夹或多个文件夹追加选择。</p>
+                        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+                            <label class="btn" style="background:#f8fafc;color:#334155;border:1px solid #cbd5e1;cursor:pointer;flex:1;min-width:140px;">
+                                <i class="fa-solid fa-file"></i> 选择单个 PCAP
+                                <input type="file" id="http_file_mixed_single" accept=".pcap,.pcapng" style="display:none;">
+                            </label>
+                            <label class="btn" style="background:#f8fafc;color:#334155;border:1px solid #cbd5e1;cursor:pointer;flex:1;min-width:140px;">
+                                <i class="fa-solid fa-files"></i> 选择多个 PCAP
+                                <input type="file" id="http_files_mixed" multiple accept=".pcap,.pcapng" style="display:none;">
+                            </label>
+                        </div>
+                        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+                            <label class="btn" style="background:#f59e0b;color:#fff;cursor:pointer;flex:1;min-width:140px;">
+                                <i class="fa-solid fa-folder-tree"></i> 选择一个文件夹
+                                <input type="file" id="http_folder_mixed" webkitdirectory directory multiple accept=".pcap,.pcapng" style="display:none;">
+                            </label>
+                            <label class="btn" style="background:#c084fc;color:#fff;cursor:pointer;flex:1;min-width:140px;">
+                                <i class="fa-solid fa-folder-plus"></i> 继续添加文件夹
+                                <input type="file" id="http_folder_mixed_more" webkitdirectory directory multiple accept=".pcap,.pcapng" style="display:none;">
+                            </label>
+                        </div>
+                        <div id="http_mixed_selection_tip" style="font-size:12px;color:#64748b;margin-top:8px;line-height:1.5;">当前还未选择文件。你可以不断追加 PCAP 或文件夹，后端会一起识别。</div>
+                        <div id="http_folder_mixed_tip" style="font-size:12px;color:#64748b;margin-top:8px;line-height:1.5;">可一次选择包含多个 PCAP/PCAPNG 的目录，系统会逐个文件投票识别并汇总多种类别。</div>
+                        <div id="http_mixed_file_list" style="margin-top:10px;font-size:12px;color:#334155;"></div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-title"><i class="fa-solid fa-play"></i> 执行检测</div>
+                    <div id="http_binary_actions" style="display:none;background:#f8fafc;border:1px solid #dbeafe;border-left:4px solid #3b82f6;border-radius:10px;padding:12px;margin-bottom:12px;">
+                        <div style="font-size:13px;font-weight:700;color:#1d4ed8;margin-bottom:8px;"><i class="fa-solid fa-circle-half-stroke"></i> 二分类检测：只判断正常 / 恶意</div>
+                        <div style="font-size:12px;color:#64748b;line-height:1.6;margin-bottom:10px;">适合先快速筛查 PCAP 是否包含 HTTP 隧道风险；输出结果以二分类告警为主。</div>
+                        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+                            <button type="button" class="btn btn-primary" onclick="runHttpTunnelDetect('mismatch')">
+                                <i class="fa-solid fa-tags"></i> 二分类带标签评估
+                            </button>
+                            <button type="button" class="btn btn-success" onclick="runHttpTunnelDetect('inference')">
+                                <i class="fa-solid fa-shield-halved"></i> 二分类混合推理
+                            </button>
+                            <button type="button" class="btn" style="background:#64748b;color:#fff;" onclick="clearAllSelectedFiles()">
+                                <i class="fa-solid fa-trash-can"></i> 清空已选文件
+                            </button>
+                        </div>
+                    </div>
+                    <div id="http_multiclass_actions" style="display:block;background:#faf5ff;border:1px solid #e9d5ff;border-left:4px solid #8b5cf6;border-radius:10px;padding:12px;margin-bottom:12px;">
+                        <div style="font-size:13px;font-weight:700;color:#6d28d9;margin-bottom:8px;"><i class="fa-solid fa-tags"></i> 多分类识别：判断具体工具 / 家族</div>
+                        <div style="font-size:12px;color:#64748b;line-height:1.6;margin-bottom:10px;">支持识别 47 种隐蔽隧道工具/恶意家族（另含 benign 正常类），例如 Godzilla、CobaltStrike、Behinder、AntSword、Sqlmap、Nsis-ay、Geodo、Shifu、tunnel 等；会按每个 PCAP 的窗口投票得到最终类别。若一次选择多个文件夹，可理解为“文件夹恶意家族识别”。</div>
+                        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+                            <button type="button" class="btn btn-primary" onclick="runHttpTunnelDetect('mismatch')">
+                                <i class="fa-solid fa-list-check"></i> 多分类带标签评估
+                            </button>
+                            <button type="button" class="btn btn-success" onclick="runHttpTunnelDetect('inference')">
+                                <i class="fa-solid fa-flask"></i> 单一文件恶意家族识别
+                            </button>
+                            <button type="button" class="btn btn-warning" onclick="runHttpTunnelDetect('folder')">
+                                <i class="fa-solid fa-folder-tree"></i> 多文件恶意家族识别
+                            </button>
+                        </div>
+                    </div>
+                    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+                        <a id="http_csv_download" class="btn" style="background:#64748b;color:#fff;text-decoration:none;display:none;" href="#" download>
+                            <i class="fa-solid fa-file-csv"></i> 下载 CSV
+                        </a>
+                    </div>
+
+                    <div id="http_detect_progress_wrap" style="display:none;margin-top:14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:10px;">
+                            <div id="http_detect_progress_text" style="font-size:13px;font-weight:600;color:#334155;">准备开始…</div>
+                            <div id="http_detect_progress_percent" style="font-size:13px;font-weight:700;color:#2563eb;">0%</div>
+                        </div>
+                        <div style="height:10px;background:#e2e8f0;border-radius:999px;overflow:hidden;">
+                            <div id="http_detect_progress_bar" style="height:100%;width:0%;background:linear-gradient(90deg,#3b82f6,#8b5cf6);border-radius:999px;transition:width .25s ease;"></div>
+                        </div>
+                        <div id="http_detect_progress_detail" style="font-size:12px;color:#64748b;margin-top:8px;line-height:1.5;">等待上传文件。</div>
+                    </div>
+                </div>
+
+                <div class="card" id="http_final_result_card" style="display:none; border-left: 4px solid #8b5cf6;">
+                    <div class="card-title"><i class="fa-solid fa-tags" style="color:#8b5cf6;"></i> 多分类最终识别结果 <span class="badge badge-purple" style="margin-left:8px;">支持 47 种隐蔽隧道工具/家族</span></div>
+                    <div style="font-size:12px;color:#64748b;line-height:1.7;margin-bottom:12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px;">
+                        <strong>怎么看是否识别正确：</strong><br>
+                        1）<strong>原始标签</strong>：从 PCAP 文件名中提取真实类型，会自动去掉 <code>HTTP</code>、<code>pcap</code>、<code>pcapng</code> 等通用前后缀，例如 <code>HTTP_filvarBitter_HTTP.pcap</code> 的原始标签就是 <code>filvarBitter</code>。<br>
+                        2）<strong>识别标签</strong>：模型把一个 PCAP 切成多个时间窗口，每个窗口预测一个类别；页面统计所有窗口预测结果，票数最多的类别就是该 PCAP 的最终识别标签。<br>
+                        3）<strong>对错</strong>：原始标签和识别标签会先忽略大小写、符号、HTTP/PCAP 等通用词；只要主体名称相同，或大部分相似/互相包含，就显示“识别正确”，例如 <code>APT37DownloaderAPT37</code> 与 <code>APT37Downloader</code> 算正确。
+                    </div>
+                    <div id="http_final_result_body" style="font-size:13px; line-height:1.8; color:#334155;"></div>
+                </div>
+
+                <div class="card">
+                    <div class="card-title"><i class="fa-solid fa-terminal"></i> 运行输出（CMD）</div>
+                    <div id="http_tunnel_console" class="console-box" style="height: 420px; color: #d4d4d4; background: #1e1e1e; border: 1px solid #334155;">等待任务… 请先启动后端 <code>python front/server.py</code>，再点击上方按钮。</div>
+                </div>
+            </div>
+
+            <!-- ================== 视图 5：告警中心 ================== -->
+            <div id="view-alarms" class="view-section">
+                <div class="stats-grid-4" id="alarm-summary" style="margin-bottom: 16px;">
+                    <div class="stat-card">
+                        <div class="val blue"><span id="alarm-total">-</span></div>
+                        <div class="key">实际条数</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="val green"><span id="alarm-benign">-</span></div>
+                        <div class="key">良性窗口</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="val red"><span id="alarm-malicious">-</span></div>
+                        <div class="key">告警窗口</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="val orange"><span id="alarm-rate">-</span></div>
+                        <div class="key">检测种类</div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-title"><i class="fa-solid fa-bell"></i> HTTP 隧道检测结果与告警</div>
+                    <p style="font-size: 13px; color: #64748b; margin-bottom: 15px; line-height:1.7;">
+                        告警中心读取最近一次“HTTP 隧道检测”生成的 CSV：混合推理时展示模型预测标签，带标签检测时展示误报、漏报、错家族记录。
+                        可查看 CSV 明细、下载完整报告，并统计良性与可疑记录数量。
+                    </p>
+                    <div style="display:flex;gap:10px;align-items:center;margin-bottom:15px;flex-wrap:wrap;">
+                        <button type="button" class="btn btn-primary" onclick="loadAlarmCenter()">
+                            <i class="fa-solid fa-rotate"></i> 刷新告警
+                        </button>
+                        <button type="button" class="btn" style="background:#64748b;color:#fff;" onclick="downloadLatestResult()">
+                            <i class="fa-solid fa-download"></i> 下载最近一次检测 CSV
+                        </button>
+                        <span id="latest_result_tip" style="font-size:12px;color:#64748b;">需要先在“HTTP 隧道检测”页面完成一次检测并生成 CSV。</span>
+                    </div>
+                    <div id="alarm-results-list">
+                        <div class="empty-state"><i class="fa-solid fa-bell-slash"></i><p>暂无检测结果，请先运行 HTTP 隧道检测。</p></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ================== 视图 6：检测日志 ================== -->
+            <div id="view-logs" class="view-section">
+                <div class="stats-grid-4" style="margin-bottom: 16px;">
+                    <div class="stat-card">
+                        <div class="val blue"><span id="log-total">-</span></div>
+                        <div class="key">日志条数</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="val green"><span id="log-normal">-</span></div>
+                        <div class="key">正常</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="val red"><span id="log-abnormal">-</span></div>
+                        <div class="key">异常</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="val orange"><span id="log-files">-</span></div>
+                        <div class="key">检测文件</div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-title"><i class="fa-solid fa-file-lines"></i> 检测日志管理</div>
+                    <p style="font-size: 13px; color: #64748b; margin-bottom: 15px; line-height:1.7;">
+                        检测日志会实时更新，保留正常和异常两类记录，包含检测时间、检测文件、条数、摘要和 CSV 下载入口。
+                    </p>
+                    <div style="display:flex;gap:10px;align-items:center;margin-bottom:15px;flex-wrap:wrap;">
+                        <button type="button" class="btn btn-primary" onclick="loadDetectionLogs()"><i class="fa-solid fa-rotate"></i> 刷新日志</button>
+                        <button type="button" class="btn" style="background:#64748b;color:#fff;" onclick="downloadLatestResult()"><i class="fa-solid fa-file-csv"></i> 下载 CSV</button>
+                        <span style="font-size:12px;color:#64748b;">默认展示最近检测结果，支持一键查看和导出。</span>
+                    </div>
+                    <div id="detection-log-list">
+                        <div class="empty-state"><i class="fa-solid fa-file-circle-question"></i><p>暂无检测日志，请先运行一次检测。</p></div>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <!-- ================== 告警详情弹窗 ================== -->
+    <div class="modal-overlay" id="alarm-modal">
+        <div class="modal-box">
+            <span class="modal-close" onclick="closeAlarmModal()">&times;</span>
+            <h3 id="alarm-modal-title">检测详情</h3>
+            <div id="alarm-modal-body"></div>
+        </div>
+    </div>
+
+    <!-- 前端交互逻辑 -->
+    <script>
+        // 1. 视图切换逻辑
+        function switchView(viewName) {
+            document.querySelectorAll('.nav-link').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.view-section').forEach(el => el.classList.remove('active'));
+            const navEl = document.getElementById('nav-' + viewName);
+            const viewEl = document.getElementById('view-' + viewName);
+            if (navEl) navEl.classList.add('active');
+            if (viewEl) viewEl.classList.add('active');
+            if (viewName === 'alarms') loadAlarmCenter();
+            if (viewName === 'logs') loadDetectionLogs();
+        }
+
+        // 2. 模型库命令切换
+        const MODEL_COMMANDS = {
+            binary: {
+                train: `# 二分类训练：正常 / 恶意
+cd /Users/sunguannan/Desktop/HTTPtunnel/code_2.0
+source venv/bin/activate
+mkdir -p models logs .mplconfig
+export MPLCONFIGDIR="$(pwd)/.mplconfig"
+
+python run_binary.py \
+  --epochs 40 \
+  --save_model_pt models/binary_model.pt`,
+                test: `# 二分类测试 / 推理：输出告警 CSV
+cd /Users/sunguannan/Desktop/HTTPtunnel/code_2.0
+source venv/bin/activate
+mkdir -p results
+
+python eval_test_pcap_mismatches.py \
+  --task inference \
+  --mode binary \
+  --model_pt models/binary_model.pt \
+  --test_dir raw_pcap/test_pcap \
+  --out_csv results/test_infer_binary.csv \
+  --include_pcapng \
+  --export_filter alerts_only`
+            },
+            multiclass: {
+                train: `# 多分类训练：benign + 47 种工具/家族
+cd /Users/sunguannan/Desktop/HTTPtunnel/code_2.0
+source venv/bin/activate
+mkdir -p models logs .mplconfig
+export MPLCONFIGDIR="$(pwd)/.mplconfig"
+
+python test_inference_multiclass_tools.py \\
+  --base_dir raw_pcap \\
+  --no_lofo \\
+  --save_model_pt models/tools_multiclass_model.pt`,
+                test: `# 多分类测试 / 推理：输出每个 PCAP 的最终类别
+cd /Users/sunguannan/Desktop/HTTPtunnel/code_2.0
+source venv/bin/activate
+mkdir -p results
+
+python eval_test_pcap_mismatches.py \\
+  --task inference \\
+  --mode multiclass \\
+  --model_pt models/tools_multiclass_model.pt \\
+  --test_dir raw_pcap/test_pcap \\
+  --out_csv results/test_infer_tools_mc.csv \\
+  --include_pcapng \\
+  --export_filter alerts_only`
+            }
+        };
+
+        function renderModelCommand() {
+            const modeEl = document.getElementById('model_cmd_mode');
+            const actionEl = document.getElementById('model_cmd_action');
+            const consoleEl = document.getElementById('model_cmd_console');
+            if (!modeEl || !actionEl || !consoleEl) return;
+            consoleEl.textContent = MODEL_COMMANDS[modeEl.value][actionEl.value];
+        }
+
+        function setModelCommand(mode, action) {
+            const modeEl = document.getElementById('model_cmd_mode');
+            const actionEl = document.getElementById('model_cmd_action');
+            if (modeEl) modeEl.value = mode;
+            if (actionEl) actionEl.value = action;
+            renderModelCommand();
+        }
+
+        renderModelCommand();
+
+        async function loadDatasets() {
+            const body = document.getElementById('dataset_table_body');
+            const tip = document.getElementById('dataset_tip');
+            if (body) body.innerHTML = '<tr><td colspan="5" class="empty-tip">正在加载数据集列表…</td></tr>';
+            try {
+                const res = await fetch('/api/datasets');
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data.datasets) {
+                    if (body) body.innerHTML = `<tr><td colspan="5" class="empty-tip">${data.error || '加载失败'}</td></tr>`;
+                    return;
+                }
+                if (!data.datasets.length) {
+                    if (body) body.innerHTML = '<tr><td colspan="5" class="empty-tip">暂无已上传数据集</td></tr>';
+                    if (tip) tip.textContent = '上传后的文件会保存在 front_datasets/，当前列表为空。';
+                    return;
+                }
+                if (body) {
+                    body.innerHTML = data.datasets.map(row => `
+                        <tr>
+                            <td>${row.filename}</td>
+                            <td><span style="background:#e0f2fe; color:#0369a1; padding:2px 6px; border-radius:4px; font-size:12px;">${row.type}</span></td>
+                            <td>${new Date((row.mtime || 0) * 1000).toLocaleString()}</td>
+                            <td>${row.size_human || ''}</td>
+                            <td><a href="${row.download_path}" download>下载</a></td>
+                        </tr>
+                    `).join('');
+                }
+                if (tip) tip.textContent = `当前已上传 ${data.datasets.length} 个数据集文件，可直接下载。`;
+            } catch (e) {
+                if (body) body.innerHTML = `<tr><td colspan="5" class="empty-tip">加载失败：${e}</td></tr>`;
+            }
+        }
+
+        async function uploadDatasetFiles() {
+            const input = document.getElementById('dataset_files');
+            const tip = document.getElementById('dataset_tip');
+            if (!input || !input.files || input.files.length === 0) {
+                if (tip) tip.textContent = '请先选择要上传的数据集文件。';
+                return;
+            }
+            const formData = new FormData();
+            for (let i = 0; i < input.files.length; i++) formData.append('dataset_files', input.files[i]);
+            if (tip) tip.textContent = '正在上传数据集文件，请稍候…';
+            try {
+                const res = await fetch('/api/datasets/upload', { method: 'POST', body: formData });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    if (tip) tip.textContent = data.error || ('上传失败 HTTP ' + res.status);
+                    return;
+                }
+                if (tip) tip.textContent = `上传成功：${(data.saved || []).join(', ')}${data.skipped && data.skipped.length ? '；已跳过：' + data.skipped.join(', ') : ''}`;
+                input.value = '';
+                await loadDatasets();
+            } catch (e) {
+                if (tip) tip.textContent = '上传失败：' + e;
+            }
+        }
+
+        loadDatasets();
+
+        function renderMulticlassFinalCard(finals, modelPt) {
+            const card = document.getElementById('http_final_result_card');
+            const body = document.getElementById('http_final_result_body');
+            if (!card || !body) return;
+            if (!finals || !finals.length) {
+                card.style.display = 'none';
+                body.innerHTML = '';
+                return;
+            }
+            card.style.display = 'block';
+            const modelTip = modelPt ? `<div style="font-size:12px;color:#64748b;margin-bottom:10px;">模型：${escapeHtml(modelPt)} · 按每个 PCAP 的窗口多数投票得到最终类别；主体名称大部分一致即判定正确</div>` : '';
+            body.innerHTML = modelTip + finals.map(item => {
+                const trueLabel = String(item.true_label || 'UNKNOWN');
+                const predLabel = String(item.final_label || 'UNKNOWN');
+                const predCls = predLabel.toLowerCase() === 'benign' ? 'badge-green' : 'badge-purple';
+                const trueCls = trueLabel.toLowerCase() === 'benign' ? 'badge-green' : 'badge-blue';
+                const isCorrect = item.is_correct == null ? null : Boolean(item.is_correct);
+                const statusText = isCorrect == null ? '无真值' : (isCorrect ? '识别正确' : '识别错误');
+                const statusCls = isCorrect == null ? 'badge-orange' : (isCorrect ? 'badge-green' : 'badge-red');
+                const conf = item.confidence != null ? ` · 平均置信度 ${item.confidence}` : '';
+                const distribution = item.distribution && Object.keys(item.distribution).length
+                    ? Object.entries(item.distribution).map(([k, v]) => `${escapeHtml(k)}:${v}`).join('，')
+                    : '';
+                return `
+                    <div style="padding:12px 0;border-bottom:1px solid #e2e8f0;">
+                        <div style="font-family:monospace;font-size:12px;color:#475569;word-break:break-all;margin-bottom:8px;">${escapeHtml(item.pcap)}</div>
+                        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                            <span class="badge ${trueCls}" style="font-size:13px;padding:4px 10px;">原始标签：${escapeHtml(trueLabel)}</span>
+                            <span class="badge ${predCls}" style="font-size:13px;padding:4px 10px;">识别标签：${escapeHtml(predLabel)}</span>
+                            <span class="badge ${statusCls}" style="font-size:13px;padding:4px 10px;">${statusText}</span>
+                            <span style="font-size:12px;color:#64748b;">${item.votes}/${item.total_windows} 个窗口投票${escapeHtml(conf)}</span>
+                        </div>
+                        ${distribution ? `<div style="font-size:12px;color:#94a3b8;margin-top:6px;">窗口类别分布：${distribution}</div>` : ''}
+                    </div>`;
+            }).join('');
+        }
+
+        function toggleMulticlassVariantVisibility() {
+            const mode = document.getElementById('http_model_mode');
+            const variant = document.getElementById('http_multiclass_variant');
+            if (!mode || !variant) return;
+            const isMulticlass = mode.value === 'multiclass';
+            const wrap = variant.closest('.form-group');
+            if (wrap) wrap.style.display = isMulticlass ? 'block' : 'none';
+            const binaryActions = document.getElementById('http_binary_actions');
+            const multiclassActions = document.getElementById('http_multiclass_actions');
+            if (binaryActions) binaryActions.style.display = isMulticlass ? 'none' : 'block';
+            if (multiclassActions) multiclassActions.style.display = isMulticlass ? 'block' : 'none';
+        }
+        document.getElementById('http_model_mode')?.addEventListener('change', toggleMulticlassVariantVisibility);
+        toggleMulticlassVariantVisibility();
+
+        const selectedFileStores = {
+            benign: { files: [], keys: new Set(), tipId: 'http_folder_benign_tip', emptyText: '可反复点击添加多个文件夹，自动只上传其中的 PCAP/PCAPNG。' },
+            malware: { files: [], keys: new Set(), tipId: 'http_folder_malware_tip', emptyText: '可反复点击添加多个文件夹，自动只上传其中的 PCAP/PCAPNG。' },
+            mixed: { files: [], keys: new Set(), tipId: 'http_mixed_selection_tip', emptyText: '当前还未选择文件。你可以不断追加 PCAP 或文件夹，后端会一起识别。' }
+        };
+
+        function collectFiles(inputId) {
+            const input = document.getElementById(inputId);
+            return input && input.files ? Array.from(input.files) : [];
+        }
+
+        function fileSelectionKey(file) {
+            return [file.webkitRelativePath || file.name || '', file.size || 0, file.lastModified || 0].join('::');
+        }
+
+        function addFilesToStore(kind, files) {
+            const store = selectedFileStores[kind];
+            if (!store) return;
+            let added = 0;
+            for (const file of files || []) {
+                const name = String(file.name || '').toLowerCase();
+                if (!name.endsWith('.pcap') && !name.endsWith('.pcapng')) continue;
+                const key = fileSelectionKey(file);
+                if (store.keys.has(key)) continue;
+                store.keys.add(key);
+                store.files.push(file);
+                added += 1;
+            }
+            updateSelectionSummary(kind, added);
+        }
+
+        function updateSelectionSummary(kind, added) {
+            const store = selectedFileStores[kind];
+            const tip = store ? document.getElementById(store.tipId) : null;
+            const listEl = kind === 'benign' ? document.getElementById('http_benign_file_list') : (kind === 'malware' ? document.getElementById('http_malware_file_list') : document.getElementById('http_mixed_file_list'));
+            if (!store || !tip) return;
+            const totalSize = store.files.reduce((sum, f) => sum + (f.size || 0), 0);
+            const rels = store.files.slice(0, 5).map(f => escapeHtml(f.webkitRelativePath || f.name || '')).join('；');
+            if (!store.files.length) {
+                tip.textContent = store.emptyText;
+                if (listEl) listEl.innerHTML = '';
+                return;
+            }
+            tip.innerHTML = `当前累计选择 ${store.files.length} 个 PCAP/PCAPNG，总大小 ${formatBytes(totalSize)}${added ? `，本次新增 ${added} 个` : ''}。<br>示例：${rels}${store.files.length > 5 ? '；…' : ''}`;
+            if (listEl) {
+                listEl.innerHTML = `
+                    <div style="font-weight:600;margin-bottom:8px;color:#475569;">已上传文件</div>
+                    <div style="display:flex;flex-direction:column;gap:8px;max-height:220px;overflow:auto;padding-right:4px;">
+                        ${store.files.map((file, idx) => `
+                            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;">
+                                <div style="min-width:0;">
+                                    <div style="font-family:monospace;word-break:break-all;">${escapeHtml(file.webkitRelativePath || file.name || '')}</div>
+                                    <div style="font-size:11px;color:#64748b;">${formatBytes(file.size || 0)}</div>
+                                </div>
+                                <button type="button" class="btn" style="background:#ef4444;color:#fff;padding:6px 10px;font-size:12px;" onclick="removeSelectedFile('${kind}', ${idx})">删除</button>
+                            </div>
+                        `).join('')}
+                    </div>`;
+            }
+        }
+
+        function removeSelectedFile(kind, index) {
+            const store = selectedFileStores[kind];
+            if (!store || index < 0 || index >= store.files.length) return;
+            const removed = store.files.splice(index, 1)[0];
+            if (removed) store.keys.delete(fileSelectionKey(removed));
+            updateSelectionSummary(kind, 0);
+            if (kind === 'mixed') summarizeFolderFiles(getMixedFiles());
+        }
+
+        function clearSelectedStore(kind) {
+            const store = selectedFileStores[kind];
+            if (!store) return;
+            store.files = [];
+            store.keys = new Set();
+            updateSelectionSummary(kind, 0);
+            if (kind === 'mixed') summarizeFolderFiles([]);
+        }
+
+        function clearAllSelectedFiles() {
+            clearSelectedStore('benign');
+            clearSelectedStore('malware');
+            clearSelectedStore('mixed');
+            const inputIds = ['http_file_benign_single', 'http_files_benign', 'http_folder_benign', 'http_file_malware_single', 'http_files_malware', 'http_folder_malware', 'http_file_mixed_single', 'http_files_mixed', 'http_folder_mixed', 'http_folder_mixed_more'];
+            for (const id of inputIds) {
+                const el = document.getElementById(id);
+                if (el) el.value = '';
+            }
+        }
+
+        function getStoredFiles(kind) {
+            const store = selectedFileStores[kind];
+            return store ? store.files.slice() : [];
+        }
+
+        function getMixedFiles() {
+            if (selectedFileStores.mixed.files.length) return getStoredFiles('mixed');
+            return collectFiles('http_file_mixed_single').concat(collectFiles('http_files_mixed'));
+        }
+
+        function summarizeFolderFiles(files) {
+            const tip = document.getElementById('http_folder_mixed_tip');
+            if (!tip) return;
+            if (!files.length) {
+                tip.textContent = '可一次选择包含多个 PCAP/PCAPNG 的目录，系统会逐个文件投票识别并汇总多种类别。';
+                return;
+            }
+            const topDirs = new Map();
+            for (const file of files) {
+                const rel = String(file.webkitRelativePath || file.name || '');
+                const parts = rel.split('/').filter(Boolean);
+                const dir = parts.length > 1 ? parts.slice(0, -1).join('/') : '(根目录)';
+                topDirs.set(dir, (topDirs.get(dir) || 0) + 1);
+            }
+            const items = Array.from(topDirs.entries()).slice(0, 4).map(([k, v]) => `${k} × ${v}`).join('；');
+            tip.textContent = `已选择 ${files.length} 个文件，目录统计：${items}${topDirs.size > 4 ? '；…' : ''}`;
+        }
+
+        document.getElementById('http_folder_benign')?.addEventListener('change', event => {
+            addFilesToStore('benign', Array.from(event.target.files || []));
+            event.target.value = '';
+        });
+        document.getElementById('http_folder_malware')?.addEventListener('change', event => {
+            addFilesToStore('malware', Array.from(event.target.files || []));
+            event.target.value = '';
+        });
+        updateSelectionSummary('benign', 0);
+        updateSelectionSummary('malware', 0);
+        document.getElementById('http_file_mixed_single')?.addEventListener('change', event => {
+            addFilesToStore('mixed', Array.from(event.target.files || []));
+            summarizeFolderFiles(getMixedFiles());
+            event.target.value = '';
+        });
+        document.getElementById('http_files_mixed')?.addEventListener('change', event => {
+            addFilesToStore('mixed', Array.from(event.target.files || []));
+            summarizeFolderFiles(getMixedFiles());
+            event.target.value = '';
+        });
+        document.getElementById('http_folder_mixed')?.addEventListener('change', event => {
+            addFilesToStore('mixed', Array.from(event.target.files || []));
+            summarizeFolderFiles(getMixedFiles());
+            event.target.value = '';
+        });
+        document.getElementById('http_folder_mixed_more')?.addEventListener('change', event => {
+            addFilesToStore('mixed', Array.from(event.target.files || []));
+            summarizeFolderFiles(getMixedFiles());
+            event.target.value = '';
+        });
+        summarizeFolderFiles(getMixedFiles());
+
+        let detectProgressTimer = null;
+
+        function setDetectProgress(percent, text, detail) {
+            const wrap = document.getElementById('http_detect_progress_wrap');
+            const bar = document.getElementById('http_detect_progress_bar');
+            const percentEl = document.getElementById('http_detect_progress_percent');
+            const textEl = document.getElementById('http_detect_progress_text');
+            const detailEl = document.getElementById('http_detect_progress_detail');
+            const safePercent = Math.max(0, Math.min(100, Math.round(percent || 0)));
+            if (wrap) wrap.style.display = 'block';
+            if (bar) bar.style.width = safePercent + '%';
+            if (percentEl) percentEl.textContent = safePercent + '%';
+            if (textEl && text) textEl.textContent = text;
+            if (detailEl && detail) detailEl.textContent = detail;
+        }
+
+        function startInferenceProgress() {
+            stopInferenceProgress();
+            let p = 55;
+            setDetectProgress(p, '后端正在解析 PCAP 并执行模型识别…', '上传已完成，正在解析 HTTP 流量、切分窗口、运行模型并生成 CSV。');
+            detectProgressTimer = setInterval(() => {
+                p = Math.min(95, p + Math.max(1, Math.round((95 - p) * 0.08)));
+                setDetectProgress(p, '后端正在解析 PCAP 并执行模型识别…', '大文件或多文件夹会耗时较久，请不要关闭页面。');
+                if (p >= 95) stopInferenceProgress();
+            }, 1200);
+        }
+
+        function stopInferenceProgress() {
+            if (detectProgressTimer) {
+                clearInterval(detectProgressTimer);
+                detectProgressTimer = null;
+            }
+        }
+
+        function postFormWithProgress(url, formData, onUploadProgress) {
+            return new Promise((resolve, reject) => {
+                const xhr = new XMLHttpRequest();
+                xhr.open('POST', url, true);
+                xhr.upload.onprogress = event => {
+                    if (event.lengthComputable && onUploadProgress) {
+                        onUploadProgress(event.loaded, event.total);
+                    }
+                };
+                xhr.onload = () => {
+                    let data = {};
+                    try {
+                        data = JSON.parse(xhr.responseText || '{}');
+                    } catch (_e) {
+                        data = { stdout: xhr.responseText };
+                    }
+                    resolve({ ok: xhr.status >= 200 && xhr.status < 300, status: xhr.status, data });
+                };
+                xhr.onerror = () => reject(new Error('网络请求失败'));
+                xhr.ontimeout = () => reject(new Error('请求超时'));
+                xhr.send(formData);
+            });
+        }
+
+        /** HTTP 隧道：上传 PCAP → 后端 eval_test_pcap_mismatches.py → 终端输出 + CSV */
+        async function runHttpTunnelDetect(task) {
+            const modeSelect = document.getElementById('http_model_mode');
+            const mode = task === 'folder' ? 'multiclass' : (modeSelect ? modeSelect.value : 'multiclass');
+            const multiclassVariant = document.getElementById('http_multiclass_variant')?.value || 'tools';
+            const parseLimit = document.getElementById('http_parse_limit').value;
+            const exportFilter = document.getElementById('http_export_filter').value;
+            const ben = collectFiles('http_file_benign_single').concat(collectFiles('http_files_benign'), getStoredFiles('benign'));
+            const mal = collectFiles('http_file_malware_single').concat(collectFiles('http_files_malware'), getStoredFiles('malware'));
+            const mix = getMixedFiles();
+
+            if (task === 'mismatch') {
+                if (ben.length === 0 && mal.length === 0) {
+                    alert('带标签检测：请在「正常」或「恶意」区至少上传一个 PCAP。');
+                    return;
+                }
+            } else {
+                if (mix.length === 0) {
+                    alert('混合推理 / 文件夹识别：请在「混合/未知」区选择至少一个 PCAP，或直接选择整个文件夹。');
+                    return;
+                }
+            }
+
+            const formData = new FormData();
+            formData.append('task', task === 'folder' ? 'inference' : task);
+            formData.append('mode', mode);
+            formData.append('multiclass_variant', task === 'folder' ? 'tools' : multiclassVariant);
+            formData.append('parse_limit', parseLimit);
+            formData.append('export_filter', exportFilter);
+            for (const file of ben) formData.append('benign_files', file, file.webkitRelativePath || file.name);
+            for (const file of mal) formData.append('malware_files', file, file.webkitRelativePath || file.name);
+            for (const file of mix) formData.append('mixed_files', file, file.webkitRelativePath || file.name);
+
+            const el = document.getElementById('http_tunnel_console');
+            const dl = document.getElementById('http_csv_download');
+            dl.style.display = 'none';
+            renderMulticlassFinalCard([], '');
+            stopInferenceProgress();
+            setDetectProgress(1, '准备上传文件…', `待上传文件：正常 ${ben.length} 个，恶意 ${mal.length} 个，混合/未知 ${mix.length} 个。`);
+            el.textContent = `正在上传并运行检测，请稍候…\n模式=${mode}${task === 'folder' || mode === 'multiclass' ? '（' + (task === 'folder' ? 'folder-auto' : multiclassVariant) + '）' : ''}，解析包数=${parseLimit === '0' ? '全量' : parseLimit}，CSV=${exportFilter === 'all' ? '全部窗口' : '仅告警/误判'}\n`;
+
+            try {
+                const { ok, status, data } = await postFormWithProgress('/api/http-detect', formData, (loaded, total) => {
+                    const uploadPercent = total > 0 ? loaded / total : 0;
+                    const overall = Math.max(1, Math.min(55, Math.round(uploadPercent * 55)));
+                    setDetectProgress(overall, '正在上传 PCAP 文件…', `已上传 ${formatBytes(loaded)} / ${formatBytes(total)}。`);
+                    if (uploadPercent >= 1) startInferenceProgress();
+                });
+                stopInferenceProgress();
+                if (!ok) {
+                    setDetectProgress(100, '检测失败', data.error || ('HTTP ' + status));
+                    el.textContent = (data.error || ('HTTP ' + status)) + '\n';
+                    return;
+                }
+                setDetectProgress(100, '检测完成', '识别已完成，正在展示终端输出、最终标签和 CSV 下载入口。');
+                el.textContent = (data.stdout != null ? data.stdout : JSON.stringify(data, null, 2));
+                if (data.multiclass_final && data.multiclass_final.length) {
+                    renderMulticlassFinalCard(data.multiclass_final, data.model_pt || '');
+                } else {
+                    renderMulticlassFinalCard([], '');
+                }
+                if (data.download_path) {
+                    dl.href = (window.location.origin || '') + data.download_path;
+                    dl.style.display = 'inline-flex';
+                    const latestTip = document.getElementById('latest_result_tip');
+                    if (latestTip) latestTip.textContent = '最近一次检测 CSV 已生成，可在告警中心下载。';
+                    await loadAlarmCenter();
+                } else {
+                    const latestTip = document.getElementById('latest_result_tip');
+                    if (latestTip) latestTip.textContent = '本次未生成 CSV（可能仅终端指标，或过滤后无行）。';
+                    el.textContent += '\n\n---\n未生成可下载 CSV（可能仅终端指标，或过滤后无行）。';
+                }
+                clearAllSelectedFiles();
+                el.scrollTop = el.scrollHeight;
+            } catch (e) {
+                stopInferenceProgress();
+                setDetectProgress(100, '请求失败', String(e && e.message ? e.message : e));
+                el.textContent = '请求失败：' + e + '\n\n请确认：1) 已运行 python front/server.py  2) 使用 http://127.0.0.1:8765 打开本页（勿用 file://）。';
+            }
+        }
+        function formatBytes(bytes) {
+            const n = Number(bytes || 0);
+            const units = ['B', 'KB', 'MB', 'GB'];
+            let v = n;
+            let i = 0;
+            while (v >= 1024 && i < units.length - 1) {
+                v /= 1024;
+                i += 1;
+            }
+            return (i === 0 ? Math.round(v) : v.toFixed(1)) + ' ' + units[i];
+        }
+
+        async function downloadLatestResult() {
+            const tip = document.getElementById('latest_result_tip');
+            if (tip) tip.textContent = '正在查询最近一次检测结果…';
+            try {
+                const res = await fetch('/api/latest-result');
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data.download_path) {
+                    if (tip) tip.textContent = data.error || '暂无可下载 CSV，请先运行一次检测。';
+                    return;
+                }
+                if (tip) tip.textContent = `已找到最近结果，大小 ${Math.ceil((data.size_bytes || 0) / 1024)} KB，开始下载。`;
+                window.location.href = (window.location.origin || '') + data.download_path;
+            } catch (e) {
+                if (tip) tip.textContent = '查询失败：' + e;
+            }
+        }
+        function escapeHtml(value) {
+            return String(value == null ? '' : value)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function isAlarmRow(row) {
+            const recordType = String(row.csv_record_type || '').toLowerCase();
+            const evalResult = String(row.eval_result || '').toLowerCase();
+            const predText = String(row.pred_binary_text || '').toLowerCase();
+            const predLabel = String(row.pred_label || '').toLowerCase();
+            const predBinary = String(row.pred_binary || '').toLowerCase();
+            return recordType.includes('alert') || recordType.includes('false') || recordType.includes('wrong') ||
+                   evalResult.includes('false') || evalResult.includes('wrong') || predBinary === '1' ||
+                   (predLabel && predLabel !== 'benign' && predLabel !== 'unknown') || predText.includes('恶意');
+        }
+
+        async function loadAlarmCenter() {
+            const list = document.getElementById('alarm-results-list');
+            const tip = document.getElementById('latest_result_tip');
+            const setAlarmStat = (id, value) => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = value;
+            };
+            if (!list) return;
+            list.innerHTML = '<div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i><p>正在加载最近检测结果...</p></div>';
+            try {
+                const res = await fetch('/api/alarms/summary');
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data.ok) {
+                    setAlarmStat('alarm-total', '0');
+                    setAlarmStat('alarm-benign', '0');
+                    setAlarmStat('alarm-malicious', '0');
+                    setAlarmStat('alarm-rate', '0');
+                    list.innerHTML = `<div class="empty-state"><i class="fa-solid fa-bell-slash"></i><p>${escapeHtml(data.error || '暂无检测结果')}</p></div>`;
+                    if (tip) tip.textContent = data.error || '暂无可下载 CSV，请先运行一次检测。';
+                    return;
+                }
+
+                const s = data.summary || {};
+                const history = data.history || [];
+                const isBinary = s.mode === 'binary';
+                const hasAlarm = isBinary ? (s.binary_malicious_count || 0) > 0 : (s.alarm_count || 0) > 0;
+                const actualCount = isBinary ? (s.binary_sample_count || s.total_rows || 0) : (s.pcap_count || s.total_rows || 0);
+                const binaryBenignCount = s.binary_benign_count || 0;
+                const binaryMaliciousCount = s.binary_malicious_count || 0;
+                const detectedCategoryCount = s.detected_category_count || (s.category_counts ? Object.keys(s.category_counts).length : 0) || 0;
+                const trueCategoryCount = s.true_category_count || (s.true_category_counts ? Object.keys(s.true_category_counts).length : 0) || 0;
+                setAlarmStat('alarm-total', actualCount);
+                setAlarmStat('alarm-benign', isBinary ? binaryBenignCount : (s.benign_count || 0));
+                setAlarmStat('alarm-malicious', isBinary ? binaryMaliciousCount : (s.alarm_count || 0));
+                setAlarmStat('alarm-rate', isBinary ? 2 : detectedCategoryCount);
+                if (tip) tip.textContent = isBinary
+                    ? `最近结果：${s.filename || 'http_tunnel_detect_result.csv'}，二分类源主机样本/窗口 ${actualCount} 个，判良性 ${binaryBenignCount} 个，判恶意 ${binaryMaliciousCount} 个。`
+                    : `最近结果：${s.filename || 'http_tunnel_detect_result.csv'}，实际 ${actualCount} 条，CSV 共 ${s.total_rows || 0} 行${detectedCategoryCount ? '，检测出 ' + detectedCategoryCount + ' 种' : ''}。`;
+                const modeBadge = s.mode === 'multiclass'
+                    ? '<span class="badge badge-purple">多分类</span>'
+                    : '<span class="badge badge-blue">二分类</span>';
+                const taskBadge = s.task === 'mismatch'
+                    ? '<span class="badge badge-orange">带标签评估</span>'
+                    : '<span class="badge badge-green">混合推理</span>';
+                const borderColor = hasAlarm ? '#ef4444' : '#10b981';
+                let categoryHtml = '';
+                if (history.length) {
+                    categoryHtml += '<div style="margin-top:12px;padding-top:12px;border-top:1px solid #e2e8f0;">';
+                    categoryHtml += '<div style="font-size:12px;font-weight:600;color:#64748b;margin-bottom:8px;">最近检测记录</div>';
+                    categoryHtml += '<div style="display:flex;flex-direction:column;gap:8px;">';
+                    for (const item of history.slice().reverse()) {
+                        const badgeCls = item.status === '正常' ? 'badge-green' : 'badge-red';
+                        const resultText = item.result_text || item.summary || '';
+                        categoryHtml += `<div style="display:grid;grid-template-columns:180px 1fr 120px auto;gap:8px;font-size:12px;padding:8px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;align-items:center;">
+                            <span style="color:#475569;white-space:nowrap;">${escapeHtml(item.time || '')}</span>
+                            <span style="color:#334155;word-break:break-all;">${escapeHtml(item.file || '')}</span>
+                            <span><span class="badge ${badgeCls}">${escapeHtml(item.status || '')}</span></span>
+                            <span style="color:#64748b;word-break:break-all;">${escapeHtml(resultText)}</span>
+                        </div>`;
+                    }
+                    categoryHtml += '</div></div>';
+                }
+                if (s.mode === 'multiclass' && s.multiclass_final && s.multiclass_final.length) {
+                    const categoryBadges = s.category_counts && Object.keys(s.category_counts).length
+                        ? Object.entries(s.category_counts).map(([k, v]) => `<span class="badge badge-purple" style="margin-right:6px;margin-bottom:6px;">${escapeHtml(k)} × ${v}</span>`).join('')
+                        : '';
+                    categoryHtml += `<div style="margin-top:12px;padding-top:12px;border-top:1px solid #e2e8f0;">
+                        <div style="font-size:12px;font-weight:600;color:#64748b;margin-bottom:8px;">当前批次各 PCAP 最终识别结果（真实标签 vs 识别标签）</div>
+                        <div style="font-size:12px;color:#64748b;margin-bottom:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                            <span class="badge badge-purple">模型可识别 47 种隐蔽隧道工具/家族</span>
+                            <span class="badge badge-purple">本次检测出 ${detectedCategoryCount} 种</span>
+                            ${trueCategoryCount ? `<span class="badge badge-orange">真实标签 ${trueCategoryCount} 种</span>` : ''}
+                            ${categoryBadges}
+                        </div>`;
+                    for (const item of s.multiclass_final) {
+                        const trueLabel = String(item.true_label || 'UNKNOWN');
+                        const predLabel = String(item.final_label || 'UNKNOWN');
+                        const isCorrect = item.is_correct == null ? null : Boolean(item.is_correct);
+                        const statusText = isCorrect == null ? '未知' : (isCorrect ? '正确' : '错误');
+                        const statusCls = isCorrect == null ? 'badge-orange' : (isCorrect ? 'badge-green' : 'badge-red');
+                        const predCls = predLabel.toLowerCase() === 'benign' ? 'badge-green' : 'badge-purple';
+                        const trueCls = trueLabel.toLowerCase() === 'benign' ? 'badge-green' : 'badge-blue';
+                        const confText = item.confidence != null ? ` · 置信度 ${item.confidence}` : '';
+                        categoryHtml += `<div style="display:grid;grid-template-columns:1.4fr 1fr 1fr auto;gap:8px;font-size:12px;padding:6px 0;align-items:center;flex-wrap:wrap;border-bottom:1px dashed #e2e8f0;">
+                            <span style="font-family:monospace;color:#475569;word-break:break-all;">${escapeHtml(item.pcap)}</span>
+                            <span><span class="badge ${trueCls}">原始标签：${escapeHtml(trueLabel)}</span></span>
+                            <span><span class="badge ${predCls}">识别标签：${escapeHtml(predLabel)}</span></span>
+                            <span><span class="badge ${statusCls}">${statusText}</span> <span style="color:#94a3b8;">${item.votes}/${item.total_windows}${escapeHtml(confText)}</span></span>
+                        </div>`;
+                    }
+                    categoryHtml += '</div>';
+                } else if (s.mode === 'multiclass' && s.category_counts && Object.keys(s.category_counts).length) {
+                    categoryHtml += '<div style="margin-top:12px;font-size:12px;color:#64748b;">最终类别分布：' +
+                        Object.entries(s.category_counts).map(([k, v]) => `<span class="badge badge-purple" style="margin-right:6px;">${escapeHtml(k)} × ${v}</span>`).join('') +
+                        '</div>';
+                } else if (isBinary) {
+                    const resultBadge = binaryMaliciousCount > 0
+                        ? '<span class="badge badge-red">判断结果：发现恶意 HTTP 隧道源主机窗口</span>'
+                        : '<span class="badge badge-green">判断结果：未发现恶意 HTTP 隧道源主机窗口</span>';
+                    const truthInfo = s.task === 'mismatch'
+                        ? `<span class="badge badge-blue">真良性 ${s.binary_true_benign_count || 0}</span><span class="badge badge-orange">真恶意 ${s.binary_true_malicious_count || 0}</span>`
+                        : '<span class="badge badge-orange">无路径真值，仅展示模型预测</span>';
+                    categoryHtml = `<div style="margin-top:12px;padding-top:12px;border-top:1px solid #e2e8f0;">
+                        <div style="font-size:12px;font-weight:600;color:#64748b;margin-bottom:8px;">二分类源主机窗口判断结果</div>
+                        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:12px;">
+                            ${resultBadge}
+                            <span class="badge badge-green">判良性 ${binaryBenignCount}</span>
+                            <span class="badge badge-red">判恶意 ${binaryMaliciousCount}</span>
+                            <span class="badge badge-blue">源主机样本/窗口 ${actualCount}</span>
+                            ${truthInfo}
+                        </div>
+                        <div style="font-size:12px;color:#64748b;margin-top:8px;line-height:1.6;">说明：二分类模型以源主机为单位构图；inference 时 CSV 的一条判断对应一个源主机时间窗口，mismatch 时对应一个 PCAP 内源主机样本，并在 CSV 中展开该窗口/样本内的 HTTP 流量明细。</div>
+                    </div>`;
+                }
+                const alarmButtons = `
+                    <button class="btn btn-primary" style="padding:4px 10px;font-size:12px;" onclick="viewAlarmResult('all')"><i class="fa-solid fa-table"></i> 全部</button>
+                    <button class="btn btn-danger" style="padding:4px 10px;font-size:12px;" onclick="viewAlarmResult('alarms')"><i class="fa-solid fa-triangle-exclamation"></i> 告警</button>
+                    <button class="btn btn-success" style="padding:4px 10px;font-size:12px;" onclick="viewAlarmResult('benign')"><i class="fa-solid fa-check"></i> 良性</button>
+                    <button class="btn" style="background:#64748b;color:#fff;padding:4px 10px;font-size:12px;" onclick="downloadLatestResult()"><i class="fa-solid fa-download"></i> 下载 CSV</button>
+                `;
+                list.innerHTML = `
+                    <div class="card" style="border-left: 4px solid ${borderColor}; margin-bottom:0;">
+                        <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:12px;flex-wrap:wrap;">
+                            <div>
+                                <strong style="font-size:15px;">最近检测批次：${escapeHtml(data.job_id || '-')}</strong>
+                                <div style="font-size:12px;color:#64748b;margin-top:6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                                    ${modeBadge}${taskBadge}
+                                    <span>${escapeHtml(s.mtime_text || '')}</span>
+                                </div>
+                            </div>
+                            <div style="display:flex;gap:8px;flex-wrap:wrap;">${alarmButtons}</div>
+                        </div>
+                        <div style="display:flex;gap:16px;font-size:12px;color:#64748b;flex-wrap:wrap;">
+                            <span><i class="fa-solid fa-file-csv"></i> ${escapeHtml(s.filename || 'http_tunnel_detect_result.csv')}</span>
+                            <span><i class="fa-solid fa-layer-group"></i> ${isBinary ? '源主机样本/窗口' : '实际条数'}: ${actualCount}</span>
+                            <span><i class="fa-solid fa-list"></i> CSV总行数: ${s.total_rows || 0}</span>
+                            ${isBinary ? `<span><i class="fa-solid fa-check-circle" style="color:#10b981;"></i> 判良性: ${binaryBenignCount}</span><span style="color:${binaryMaliciousCount ? '#ef4444' : '#64748b'};"><i class="fa-solid fa-triangle-exclamation"></i> 判恶意: ${binaryMaliciousCount}</span>` : `<span><i class="fa-solid fa-tags" style="color:#8b5cf6;"></i> 可识别 47 种隐蔽隧道工具/家族</span><span><i class="fa-solid fa-tags" style="color:#8b5cf6;"></i> 本次检测出: ${detectedCategoryCount} 种</span><span><i class="fa-solid fa-check-circle" style="color:#10b981;"></i> 良性: ${s.benign_count || 0}</span><span style="color:${hasAlarm ? '#ef4444' : '#64748b'};"><i class="fa-solid fa-triangle-exclamation"></i> 告警: ${s.alarm_count || 0}</span>`}
+                        </div>
+                        ${categoryHtml}
+                    </div>
+                `;
+            } catch (e) {
+                list.innerHTML = `<div class="empty-state" style="color:#ef4444;"><i class="fa-solid fa-exclamation-circle"></i><p>加载失败：${escapeHtml(e.message || e)}</p></div>`;
+            }
+        }
+
+        async function viewAlarmResult(filter) {
+            const modal = document.getElementById('alarm-modal');
+            const title = document.getElementById('alarm-modal-title');
+            const body = document.getElementById('alarm-modal-body');
+            if (!modal || !title || !body) return;
+            const filterName = filter === 'alarms' ? '告警记录' : (filter === 'benign' ? '良性记录' : '全部记录');
+            title.textContent = 'HTTP 隧道检测详情 / ' + filterName;
+            body.innerHTML = '<div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i><p>加载中...</p></div>';
+            modal.classList.add('show');
+
+            try {
+                const res = await fetch('/api/alarms/detail?filter=' + encodeURIComponent(filter));
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data.ok) {
+                    body.innerHTML = `<div class="empty-state" style="color:#ef4444;"><i class="fa-solid fa-exclamation-circle"></i><p>${escapeHtml(data.error || '加载失败')}</p></div>`;
+                    return;
+                }
+                const rows = data.rows || [];
+                const columns = data.columns || [];
+                const summary = data.summary || {};
+                if (!rows.length) {
+                    body.innerHTML = '<div class="empty-state"><i class="fa-solid fa-file"></i><p>当前筛选条件下无数据</p></div>';
+                    return;
+                }
+
+                let html = '<div class="result-summary">';
+                html += `<div class="summary-item" style="background:#eff6ff;"><div class="num" style="color:#3b82f6;">${summary.total_rows || 0}</div><div class="label">总记录数</div></div>`;
+                html += `<div class="summary-item" style="background:#f0fdf4;"><div class="num" style="color:#10b981;">${summary.benign_count || 0}</div><div class="label">良性记录</div></div>`;
+                html += `<div class="summary-item" style="background:#fef2f2;"><div class="num" style="color:#ef4444;">${summary.alarm_count || 0}</div><div class="label">告警记录</div></div>`;
+                html += '</div>';
+                html += '<div style="font-size:12px;color:#64748b;margin-bottom:10px;">最多预览前 200 行，完整内容请下载 CSV。</div>';
+                html += '<div class="table-wrap"><table><thead><tr>';
+                for (const col of columns) html += '<th>' + escapeHtml(col) + '</th>';
+                html += '</tr></thead><tbody>';
+                for (const row of rows) {
+                    const alarm = isAlarmRow(row);
+                    html += '<tr' + (alarm ? ' style="background:#fef2f2;"' : '') + '>';
+                    for (const col of columns) {
+                        let val = escapeHtml(row[col] || '');
+                        if (col === 'pred_label') {
+                            const isBenign = String(row[col] || '').toLowerCase() === 'benign';
+                            val = `<span class="badge ${isBenign ? 'badge-green' : 'badge-purple'}" style="font-size:13px;">${val}</span>`;
+                        } else if (col === 'pred_binary_text' || col === 'eval_result' || col === 'csv_record_type') {
+                            val = alarm ? `<span class="badge badge-red">${val}</span>` : `<span class="badge badge-green">${val}</span>`;
+                        }
+                        html += '<td>' + val + '</td>';
+                    }
+                    html += '</tr>';
+                }
+                html += '</tbody></table></div>';
+                body.innerHTML = html;
+            } catch (e) {
+                body.innerHTML = `<div class="empty-state" style="color:#ef4444;"><i class="fa-solid fa-exclamation-circle"></i><p>加载失败：${escapeHtml(e.message || e)}</p></div>`;
+            }
+        }
+
+        function closeAlarmModal() {
+            const modal = document.getElementById('alarm-modal');
+            if (modal) modal.classList.remove('show');
+        }
+
+        async function loadDetectionLogs() {
+            const list = document.getElementById('detection-log-list');
+            const setLogStat = (id, value) => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = value;
+            };
+            if (!list) return;
+            list.innerHTML = '<div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i><p>正在加载检测日志...</p></div>';
+            try {
+                const res = await fetch('/api/alarms/summary');
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data.ok) {
+                    setLogStat('log-total', '0');
+                    setLogStat('log-normal', '0');
+                    setLogStat('log-abnormal', '0');
+                    setLogStat('log-files', '0');
+                    list.innerHTML = `<div class="empty-state"><i class="fa-solid fa-file-circle-xmark"></i><p>${escapeHtml(data.error || '暂无检测日志')}</p></div>`;
+                    return;
+                }
+
+                const history = data.history || [];
+                setLogStat('log-total', history.length || 0);
+                setLogStat('log-normal', history.filter(x => x.status === '正常').length || 0);
+                setLogStat('log-abnormal', history.filter(x => x.status !== '正常').length || 0);
+                setLogStat('log-files', history.reduce((n, x) => n + Number(x.count || 0), 0));
+
+                const rows = history;
+                if (!rows.length) {
+                    list.innerHTML = '<div class="empty-state"><i class="fa-solid fa-file-circle-question"></i><p>暂无检测日志记录</p></div>';
+                    return;
+                }
+
+                list.innerHTML = `
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>检测时间</th>
+                                    <th>检测文件</th>
+                                    <th>结果</th>
+                                    <th>条数</th>
+                                    <th>摘要</th>
+                                    <th>CSV</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${rows.slice().reverse().map(row => {
+                                    const status = String(row.status || '未知');
+                                    const isAbnormal = status !== '正常';
+                                    const time = row.time || row.detect_time || '';
+                                    const file = row.file || row.filename || row.path || '';
+                                    const count = row.count ?? row.total ?? row.rows ?? '';
+                                    const detectedResult = row.result_text || row.detected_result || row.final_label || row.pred_label || '';
+                                    const summaryText = row.summary || row.text || row.message || detectedResult || '';
+                                    const tag = detectedResult || row.result_tag || (status === '正常' ? '正常流量' : '异常流量');
+                                    const csv = row.download_path ? `<a class="btn" style="background:#64748b;color:#fff;padding:4px 10px;font-size:12px;text-decoration:none;" href="${row.download_path}" download><i class="fa-solid fa-file-csv"></i> 下载</a>` : '<span style="color:#94a3b8;">无</span>';
+                                    return `<tr>
+                                        <td style="white-space:nowrap;">${escapeHtml(time)}</td>
+                                        <td style="word-break:break-all;max-width:260px;">${escapeHtml(file)}</td>
+                                        <td style="word-break:break-all;max-width:180px;"><span class="badge ${isAbnormal ? 'badge-red' : 'badge-purple'}">${escapeHtml(tag)}</span></td>
+                                        <td>${escapeHtml(count)}</td>
+                                        <td style="max-width:420px;word-break:break-all;line-height:1.5;">${escapeHtml(summaryText)}</td>
+                                        <td>${csv}</td>
+                                    </tr>`;
+                                }).join('')}
+                            </tbody>
+                        </table>
+                    </div>`;
+            } catch (e) {
+                list.innerHTML = `<div class="empty-state" style="color:#ef4444;"><i class="fa-solid fa-exclamation-circle"></i><p>加载失败：${escapeHtml(e.message || e)}</p></div>`;
+            }
+        }
+
+        const alarmModal = document.getElementById('alarm-modal');
+        if (alarmModal) {
+            alarmModal.addEventListener('click', function(e) {
+                if (e.target === this) closeAlarmModal();
+            });
+        }
+
+        const originalRunHttpTunnelDetect = runHttpTunnelDetect;
+        runHttpTunnelDetect = async function(task) {
+            await originalRunHttpTunnelDetect(task);
+            if (document.getElementById('view-logs')?.classList.contains('active')) {
+                loadDetectionLogs();
+            }
+        };
+    </script>
+</body>
+</html>
